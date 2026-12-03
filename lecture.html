@@ -19,7 +19,7 @@
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif; }
 button, input, textarea { font: inherit; color: inherit; }
 .app { display: grid; grid-template-columns: 300px 1fr; height: 100vh; }
-aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }   /* 視窗矮時整欄捲動，課堂清單才不會被擠到看不見 */
 aside h1 { font-size: 18px; margin: 0; padding: 16px 16px 8px; letter-spacing: .05em; }
 .import { margin: 8px 12px 12px; padding: 12px; border: 1.5px dashed var(--line); border-radius: 10px; }
 .import.drag { border-color: var(--accent); background: var(--accent-soft); }
@@ -31,7 +31,7 @@ aside h1 { font-size: 18px; margin: 0; padding: 16px 16px 8px; letter-spacing: .
 .btn:hover { border-color: var(--accent); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .btn:disabled { opacity: .5; cursor: default; }
-.list { overflow-y: auto; flex: 1; padding: 0 8px 12px; }
+.list { flex: 1 0 auto; padding: 0 8px 12px; }
 .item { padding: 8px 10px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; }
 .item:hover { background: var(--bg); }
 .item.on { background: var(--accent-soft); }
