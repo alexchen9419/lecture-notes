@@ -238,7 +238,8 @@ except Exception:
 
 PUA = re.compile('[-]')     # 這個 GGUF 會在某些字後面多吐一個私用區字元，直接濾掉
 
-REPEAT = re.compile(r'(.{1,4}?)(?:\s*\1){5,}', re.S)
+# 同一段字連續出現 6 次以上才算卡住（常常、遲遲、對對對對對都不會動）；數字不算，1000000 不能變成 10
+REPEAT = re.compile(r'((?:(?!\d).){1,4}?)(?:\s*\1){5,}', re.S)
 
 def asr_clean(t):
     t = PUA.sub('', t or '').replace('\r', ' ').replace('\n', ' ')
