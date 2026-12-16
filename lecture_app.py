@@ -266,6 +266,17 @@ def _tea_call(url, pcm, context, prefill=False):
 
 LANG_ONLY = re.compile(r'^\s*language\s*(?!None)\S')
 
+def voiced_sec(pcm):
+    """一段聲音裡大約有幾秒在講話（比背景音大聲的 frame）"""
+    v = [rms16(pcm[i:i + FRAME * 2]) for i in range(0, len(pcm) - FRAME * 2 + 1, FRAME * 2)]
+    if not v: return 0.0
+    floor = sorted(v)[len(v) // 5]
+    return sum(x > max(floor * 2.5, 150) for x in v) * FRAME / RATE
+
+def too_short(text, pcm):
+    """講了好幾秒卻只辨識出一兩個字：多半是模型提早停了，後面的話不見（正常講話一秒有 3～5 個字）"""
+    return len(re.sub(r'[\W_]', '', text)) < voiced_sec(pcm) * 1.5
+
 def _quietest(pcm):
     """中間三分之一裡最安靜的地方（切成兩半用），回傳 byte 位置"""
     n = len(pcm) // 2; best, at = None, n // 2
@@ -284,7 +295,9 @@ def tea_asr(pcm, context='', _depth=0):
             time.sleep(3)
     text = asr_clean(raw)
     stuck = bool(REPEAT.search(PUA.sub('', raw)))        # 卡住一直重複同一個字（你你你你…），後面的內容會不見
-    if (text and not stuck) or (not text and not LANG_ONLY.match(raw)): return text
+    short = bool(text) and too_short(text, pcm)           # 只吐出一兩個字就停了
+    if (text and not stuck and not short) or (not text and not LANG_ONLY.match(raw)): return text
+    if short: print(f'這段只辨識出「{text}」，可能漏字，重新辨識', flush=True)
     first = text
     # 有些段落只吐出「language Chinese」就結束（CPU、NPU 都會）。在 llama-server 上幫它把 <asr_text> 接上去再跑一次就好；
     # GenieX 不支援這樣接（會回 500），所以改用 CPU 的 llama-server 補這一段
@@ -292,12 +305,13 @@ def tea_asr(pcm, context='', _depth=0):
         cpu = url if ASR_ENGINE == 'llama-server' else asr_cpu_server()
         if cpu:
             raw2 = _tea_call(cpu, pcm, context, prefill=True); text = asr_clean(raw2)
-            if text and not REPEAT.search(PUA.sub('', raw2)): return text
+            if text and not REPEAT.search(PUA.sub('', raw2)) and (not too_short(text, pcm) or len(text) > len(first)): return text
     except Exception as e:
         print('CPU 補辨識失敗：', e, flush=True)
     if _depth < 1 and len(pcm) > RATE * 2 * 4:      # 還是不行：從中間最安靜的地方切兩半各自辨識
         cut = _quietest(pcm)
-        return ' '.join(t for t in (tea_asr(pcm[:cut], context, _depth + 1), tea_asr(pcm[cut:], context, _depth + 1)) if t) or first
+        halves = ' '.join(t for t in (tea_asr(pcm[:cut], context, _depth + 1), tea_asr(pcm[cut:], context, _depth + 1)) if t)
+        return halves if len(halves) >= len(first) else first
     return first
 
 class Segmenter:
